@@ -143,13 +143,16 @@ class _AnalyticsViewState extends State<AnalyticsView> {
 
     if (selectedPeriod == null || !mounted) return;
 
-    // Show loading indicator
+    bool loadingDialogShown = false;
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => const Center(
-        child: CircularProgressIndicator(color: AppTheme.primaryColor),
-      ),
+      builder: (ctx) {
+        loadingDialogShown = true;
+        return const Center(
+          child: CircularProgressIndicator(color: AppTheme.primaryColor),
+        );
+      },
     );
 
     try {
@@ -160,8 +163,10 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         cropCycleId: cycleId,
       );
 
-      if (!mounted) return;
-      Navigator.of(context).pop(); // Close loading
+      if (loadingDialogShown && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingDialogShown = false;
+      }
 
       if (reportData == null) {
         throw Exception('Gagal mengambil data laporan dari server.');
@@ -169,14 +174,18 @@ class _AnalyticsViewState extends State<AnalyticsView> {
 
       await AnalyticsPdfGenerator.generateAndPrintReport(reportData);
     } catch (e) {
-      if (!mounted) return;
-      Navigator.of(context).pop(); // Close loading if error
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal membuat laporan PDF: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (loadingDialogShown && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingDialogShown = false;
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal membuat laporan PDF: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
